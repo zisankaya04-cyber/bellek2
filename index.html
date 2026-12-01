@@ -1,0 +1,605 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title></title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: white;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.container {
+    width: 95%;
+    max-width: 850px;
+}
+
+p {
+    font-size: 18px;
+    line-height: 1.7;
+}
+
+input {
+    padding: 14px;
+    font-size: 17px;
+    border-radius: 8px;
+    border: none;
+    width: 80%;
+    max-width: 350px;
+    margin: 15px;
+    text-align: center;
+}
+
+button {
+    border: none;
+    padding: 15px 35px;
+    font-size: 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    margin: 10px;
+}
+
+.start {
+    background: #e9bd4c;
+    color: #111;
+}
+
+.skip {
+    background: #5276b9;
+    color: white;
+}
+
+.yes {
+    background: #38a879;
+    color: white;
+    min-width: 150px;
+}
+
+.no {
+    background: #d65c66;
+    color: white;
+    min-width: 150px;
+}
+
+#imageArea {
+    display: none;
+    width: 100%;
+}
+
+#experimentImage {
+    max-width: 100%;
+    max-height: 65vh;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+#progress {
+    margin: 20px;
+    font-size: 18px;
+    color: #e9bd4c;
+}
+
+#question {
+    font-size: 23px;
+    margin: 20px;
+}
+
+#buttons {
+    display: none;
+}
+
+#error {
+    color: #ff7777;
+    font-size: 18px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- GİRİŞ EKRANI -->
+
+    <div id="intro">
+
+        <p>
+            Deneye başlamadan önce lütfen katılımcı kodunuzu giriniz.
+        </p>
+
+        <input
+            type="text"
+            id="participantName"
+            placeholder="Katılımcı kodu"
+            autocomplete="off"
+        >
+
+        <p>
+            İlk aşamada ekranda çeşitli resimler gösterilecektir.
+            Her resmi dikkatlice inceleyiniz.
+        </p>
+
+        <p>
+            İkinci aşamada bazı resimleri daha önce görüp
+            görmediğinize karar vermeniz istenecektir.
+        </p>
+
+        <button class="start" onclick="startExperiment()">
+            Deneye Başla
+        </button>
+
+        <br>
+
+        <button class="skip" onclick="skipStudyPhase()">
+            Öğrenme Aşamasını Atla
+        </button>
+
+        <div id="error"></div>
+
+    </div>
+
+
+    <!-- RESİM EKRANI -->
+
+    <div id="imageArea">
+
+        <h2 id="stageTitle"></h2>
+
+        <div id="progress"></div>
+
+        <img id="experimentImage" src="" alt="">
+
+        <div id="question"></div>
+
+        <div id="buttons">
+
+            <button class="yes" onclick="answer(true)">
+                Gördüm
+            </button>
+
+            <button class="no" onclick="answer(false)">
+                Görmedim
+            </button>
+
+        </div>
+
+        <div id="imageError" style="color:#ff7777;"></div>
+
+    </div>
+
+
+    <!-- BİTİŞ EKRANI -->
+
+    <div id="finished" style="display:none">
+
+        <p>Katılımınız için teşekkür ederiz.</p>
+
+        <button class="start" onclick="downloadResults()">
+            Excel Sonuçlarını İndir
+        </button>
+
+        <div id="downloadError" style="color:#ff7777;"></div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+// ===================================
+// 1. ÖĞRENME RESİMLERİ
+// ===================================
+
+// resimm1.jpg - resimm37.jpg
+
+const studyImages = Array.from(
+    {length: 37},
+    (_, i) => `resimm${i + 1}.jpg`
+);
+
+
+// ===================================
+// 2. TEST RESİMLERİ
+// ===================================
+
+// TEST SIRASI SABİT OLARAK BELİRLENDİ
+
+const testImages = [
+
+    {name: "yanlis21.jpg", type: "new"},
+    {name: "resimm8.jpg", type: "old"},
+
+    {name: "yanlis22.jpg", type: "new"},
+    {name: "resimm25.jpg", type: "old"},
+
+    {name: "yanlis23.jpg", type: "new"},
+    {name: "resimm28.jpg", type: "old"},
+
+    {name: "yanlis30.jpg", type: "new"},
+    {name: "resimm12.jpg", type: "old"},
+
+    {name: "yanlis25.jpg", type: "new"},
+    {name: "resimm13.jpg", type: "old"},
+
+    {name: "yanlis24.jpg", type: "new"},
+    {name: "resimm14.jpg", type: "old"},
+
+    {name: "yanlis26.jpg", type: "new"},
+    {name: "resimm15.jpg", type: "old"},
+
+    {name: "yanlis27.jpg", type: "new"},
+    {name: "resimm37.jpg", type: "old"},
+
+    {name: "yanlis28.jpg", type: "new"},
+    {name: "resimm32.jpg", type: "old"},
+
+    {name: "yanlis29.jpg", type: "new"},
+    {name: "resimm1.jpg", type: "old"}
+
+];
+
+
+// ===================================
+// DEĞİŞKENLER
+// ===================================
+
+let participantName = "";
+
+let currentIndex = 0;
+
+let results = [];
+
+let testStartTime;
+
+
+// ===================================
+// DENEYİ BAŞLAT
+// ===================================
+
+function startExperiment() {
+
+    participantName =
+        document.getElementById("participantName").value.trim();
+
+    if (!participantName) {
+
+        document.getElementById("error").innerText =
+            "Lütfen katılımcı kodunu giriniz.";
+
+        return;
+
+    }
+
+    document.getElementById("error").innerText = "";
+
+    document.getElementById("intro").style.display = "none";
+
+    document.getElementById("imageArea").style.display = "block";
+
+    document.getElementById("stageTitle").innerText =
+        "Öğrenme Aşaması";
+
+    document.getElementById("question").innerText = "";
+
+    results = [];
+
+    showStudyImages();
+
+}
+
+
+// ===================================
+// ÖĞRENME AŞAMASINI ATLA
+// ===================================
+
+function skipStudyPhase() {
+
+    participantName =
+        document.getElementById("participantName").value.trim();
+
+    if (!participantName) {
+
+        document.getElementById("error").innerText =
+            "Lütfen katılımcı kodunu giriniz.";
+
+        return;
+
+    }
+
+    document.getElementById("error").innerText = "";
+
+    document.getElementById("intro").style.display = "none";
+
+    document.getElementById("imageArea").style.display = "block";
+
+    results = [];
+
+    startRecognitionTest();
+
+}
+
+
+// ===================================
+// 1. AŞAMA: 37 ÖĞRENME RESMİ
+// ===================================
+
+async function showStudyImages() {
+
+    const img = document.getElementById("experimentImage");
+
+    for (let i = 0; i < studyImages.length; i++) {
+
+        document.getElementById("progress").innerText =
+            `${i + 1} / ${studyImages.length}`;
+
+        document.getElementById("imageError").innerText = "";
+
+        try {
+
+            await new Promise((resolve, reject) => {
+
+                img.onload = resolve;
+
+                img.onerror = reject;
+
+                img.src = studyImages[i];
+
+            });
+
+        } catch {
+
+            document.getElementById("imageError").innerText =
+                "Resim yüklenemedi: " + studyImages[i];
+
+            return;
+
+        }
+
+        // Her resim 2 saniye gösterilir
+
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+    }
+
+    // Öğrenme aşaması bitince test başlar
+
+    startRecognitionTest();
+
+}
+
+
+// ===================================
+// 2. AŞAMA: 20 RESİMLİK TEST
+// ===================================
+
+function startRecognitionTest() {
+
+    document.getElementById("stageTitle").innerText =
+        "Test Aşaması";
+
+    document.getElementById("question").innerText =
+        "Bu resmi daha önce gördünüz mü?";
+
+    document.getElementById("buttons").style.display = "none";
+
+    currentIndex = 0;
+
+    showTestImage();
+
+}
+
+
+// ===================================
+// TEST RESMİNİ GÖSTER
+// ===================================
+
+function showTestImage() {
+
+    if (currentIndex >= testImages.length) {
+
+        finishExperiment();
+
+        return;
+
+    }
+
+    const item = testImages[currentIndex];
+
+    const img = document.getElementById("experimentImage");
+
+    document.getElementById("progress").innerText =
+        `${currentIndex + 1} / ${testImages.length}`;
+
+    document.getElementById("imageError").innerText = "";
+
+    document.getElementById("buttons").style.display = "none";
+
+
+    img.onload = function() {
+
+        document.getElementById("buttons").style.display = "block";
+
+        document.getElementById("question").innerText =
+            "Bu resmi daha önce gördünüz mü?";
+
+        // Tepki süresi ölçümü başlar
+
+        testStartTime = Date.now();
+
+    };
+
+
+    img.onerror = function() {
+
+        document.getElementById("imageError").innerText =
+            "Resim bulunamadı: " + item.name;
+
+    };
+
+
+    img.src = item.name;
+
+}
+
+
+// ===================================
+// KATILIMCI CEVABI
+// ===================================
+
+function answer(response) {
+
+    const item = testImages[currentIndex];
+
+    const reactionTime = Date.now() - testStartTime;
+
+    // Çift tıklamayı önle
+
+    document.getElementById("buttons").style.display = "none";
+
+
+    results.push({
+
+        participant: participantName,
+
+        image: item.name,
+
+        actualType: item.type,
+
+        response: response ? "Gördüm" : "Görmedim",
+
+        correct:
+
+            (item.type === "old" && response) ||
+
+            (item.type === "new" && !response),
+
+        reactionTime: reactionTime
+
+    });
+
+
+    currentIndex++;
+
+    showTestImage();
+
+}
+
+
+// ===================================
+// DENEYİ BİTİR
+// ===================================
+
+function finishExperiment() {
+
+    document.getElementById("imageArea").style.display = "none";
+
+    document.getElementById("finished").style.display = "block";
+
+}
+
+
+// ===================================
+// EXCEL SONUÇLARINI İNDİR
+// ===================================
+
+function downloadResults() {
+
+    if (typeof XLSX === "undefined") {
+
+        document.getElementById("downloadError").innerText =
+            "Excel kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol ediniz.";
+
+        return;
+
+    }
+
+
+    const excelData = results.map((r, index) => ({
+
+        "Katılımcı Kodu": r.participant,
+
+        "Soru No": index + 1,
+
+        "Resim": r.image,
+
+        "Gerçek Durum": r.actualType === "old" ? "Eski" : "Yeni",
+
+        "Katılımcı Cevabı": r.response,
+
+        "Doğru Cevap": r.correct ? "Doğru" : "Yanlış",
+
+        "Tepki Süresi (ms)": r.reactionTime
+
+    }));
+
+
+    // EXCEL ÇALIŞMA KİTABI
+
+    const worksheet = XLSX.utils.json_to_sheet(excelData);
+
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+        workbook,
+        worksheet,
+        "Deney Sonuçları"
+    );
+
+
+    // SÜTUN GENİŞLİKLERİ
+
+    worksheet["!cols"] = [
+
+        {wch: 18},
+
+        {wch: 12},
+
+        {wch: 18},
+
+        {wch: 16},
+
+        {wch: 20},
+
+        {wch: 15},
+
+        {wch: 22}
+
+    ];
+
+
+    // DOSYA ADI
+
+    const safeName = participantName.replace(
+        /[^a-zA-Z0-9ğüşöçıİĞÜŞÖÇ_-]/g,
+        "_"
+    );
+
+    XLSX.writeFile(
+        workbook,
+        `Deney_Sonuclari_${safeName}.xlsx`
+    );
+
+}
+
+</script>
+
+</body>
+</html>
